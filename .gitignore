@@ -1,3 +1,6 @@
 data/event-ticketing.sqlite
 data/event-ticketing.sqlite-shm
 data/event-ticketing.sqlite-wal
+.env
+.env.*
+!.env.example

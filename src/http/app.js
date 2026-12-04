@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DomainError } from '../domain/errors.js';
 import { createRouter } from './router.js';
+import { SECURITY_HEADERS } from './securityHeaders.js';
 
 const DEFAULT_PUBLIC_DIR = fileURLToPath(new URL('../../public/', import.meta.url));
 const MAX_JSON_BODY_BYTES = 1024 * 1024;
@@ -141,7 +142,16 @@ async function serveStatic(request, response, publicDir, pathname) {
 
 function statusForDomainError(error) {
   const statuses = {
+    EMAIL_TAKEN: 409,
+    ALREADY_ON_WAITLIST: 409,
+    BOOKING_EXPIRED: 409,
+    BOOKING_NOT_ACTIVE: 409,
+    EVENT_STARTED: 409,
+    INVALID_CREDENTIALS: 401,
+    NOT_SOLD_OUT: 409,
     NOT_FOUND: 404,
+    OFFER_EXPIRED: 409,
+    WRONG_EVENT: 409,
     FORBIDDEN: 403,
     UNAUTHENTICATED: 401,
     SOLD_OUT: 409,
@@ -160,6 +170,9 @@ export function createApp({ publicDir = DEFAULT_PUBLIC_DIR, router = createRoute
 
   return async function app(request, response) {
     try {
+      for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
+        response.setHeader(name, value);
+      }
       const requestUrl = new URL(request.url, 'http://localhost');
       const body = await readJsonBody(request);
       const matched = router.match(request.method, requestUrl.pathname);

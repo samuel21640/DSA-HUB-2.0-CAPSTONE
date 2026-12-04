@@ -1,102 +1,71 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createMockApi } from '../public/js/api.js';
-import { createMockData } from '../public/js/mockData.js';
+import { createBooking, listEvents } from '../public/js/api.js';
+import { setToken } from '../public/js/session.js';
 
-test('mock event listing searches, filters by city and price, and sorts without changing source data', async () => {
-  const source = createMockData();
-  const original = JSON.stringify(source);
-  const api = createMockApi({ events: source });
-
-  const jazzEvents = await api.listEvents({ q: 'JAZZ', city: 'abuja' });
-  assert.deepEqual(jazzEvents.map((event) => event.title), ['Abuja Jazz Night']);
-
-  const affordable = await api.listEvents({
-    maxPriceCents: 125000,
-    sortBy: 'price',
+function installBrowserMocks(t, handler) {
+  const originalFetch = globalThis.fetch;
+  const originalStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  const values = new Map();
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: {
+    getItem: (key) => values.get(key) ?? null,
+    setItem: (key, value) => values.set(key, String(value)),
+    removeItem: (key) => values.delete(key),
+    },
   });
-  assert.deepEqual(
-    affordable.map((event) => event.id),
-    ['event-ibadan-food', 'event-kano-design', 'event-port-harcourt-art'],
-  );
-  assert.equal(JSON.stringify(source), original);
-
-  const returnedEvent = await api.getEvent('event-lagos-tech');
-  returnedEvent.tiers[0].available = 0;
-  assert.equal((await api.getEvent('event-lagos-tech')).tiers[0].available, 84);
-});
-
-test('booking validates quantities, holds available seats, and returns a whole-cent total', async () => {
-  const api = createMockApi();
-  for (const quantity of [0, 1.5, 11]) {
-    await assert.rejects(
-      api.createBooking({
-        eventId: 'event-lagos-tech',
-        tierId: 'tier-lagos-general',
-        attendeeName: 'Ada',
-        quantity,
-      }),
-      (error) => error.code === 'VALIDATION',
-    );
-  }
-
-  await assert.rejects(
-    api.createBooking({
-      eventId: 'event-lagos-tech',
-      tierId: 'tier-lagos-vip',
-      attendeeName: 'Ada',
-      quantity: 1,
-    }),
-    (error) => error.code === 'SOLD_OUT',
-  );
-
-  const booking = await api.createBooking({
-    eventId: 'event-lagos-tech',
-    tierId: 'tier-lagos-general',
-    attendeeName: ' Ada ',
-    quantity: 2,
+  globalThis.fetch = handler;
+  t.after(() => {
+    globalThis.fetch = originalFetch;
+    if (originalStorage === undefined) {
+      delete globalThis.localStorage;
+    } else {
+      Object.defineProperty(globalThis, 'localStorage', originalStorage);
+    }
   });
-  assert.equal(booking.status, 'pending');
-  assert.equal(booking.attendeeName, 'Ada');
-  assert.equal(booking.totalCents, 500000);
-  assert.equal((await api.getEvent('event-lagos-tech')).tiers[0].available, 82);
-  assert.equal(Number.isFinite(Date.parse(booking.holdExpiresAt)), true);
-});
+}
 
-test('a declined mock payment leaves the booking pending so payment can be retried', async () => {
-  const api = createMockApi();
-  const booking = await api.createBooking({
-    eventId: 'event-abuja-jazz',
-    tierId: 'tier-abuja-general',
+test('browser API fetches event data and sends the saved bearer token with private requests', async (t) => {
+  const requests = [];
+  installBrowserMocks(t, async (path, options) => {
+    requests.push({ path, options });
+    return new Response(JSON.stringify(path === '/api/events?q=Jazz'
+      ? [{ id: 'event-1' }]
+      : { reference: 'BOOK-1' }), {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    });
+  });
+
+  assert.deepEqual(await listEvents({ q: 'Jazz' }), [{ id: 'event-1' }]);
+  setToken('signed-session-token');
+  const booking = await createBooking({
+    eventId: 'event-1',
+    tierId: 'tier-1',
     attendeeName: 'Ada',
     quantity: 1,
   });
-
-  await assert.rejects(
-    api.pay(booking.reference, { decline: true }),
-    (error) => error.code === 'PAYMENT_DECLINED',
-  );
-  const paidBooking = await api.pay(booking.reference);
-  assert.equal(paidBooking.status, 'paid');
-  await assert.rejects(
-    api.pay(booking.reference),
-    (error) => error.code === 'INVALID_TRANSITION',
-  );
+  assert.equal(booking.reference, 'BOOK-1');
+  assert.equal(requests[0].options.headers.Authorization, undefined);
+  assert.equal(requests[1].options.headers.Authorization, 'Bearer signed-session-token');
+  assert.deepEqual(JSON.parse(requests[1].options.body), {
+    eventId: 'event-1',
+    tierId: 'tier-1',
+    attendeeName: 'Ada',
+    quantity: 1,
+  });
 });
 
-test('an expired hold releases its seats and cannot be paid', async () => {
-  const api = createMockApi({ holdDurationMs: 1 });
-  const booking = await api.createBooking({
-    eventId: 'event-ibadan-food',
-    tierId: 'tier-ibadan-entry',
-    attendeeName: 'Ada',
-    quantity: 2,
-  });
-  await new Promise((resolve) => setTimeout(resolve, 10));
-
-  await assert.rejects(
-    api.pay(booking.reference),
-    (error) => error.code === 'BOOKING_EXPIRED',
-  );
-  assert.equal((await api.getEvent('event-ibadan-food')).tiers[0].available, 197);
+test('browser API preserves structured server error codes', async (t) => {
+  installBrowserMocks(t, async () => new Response(JSON.stringify({
+    error: { code: 'UNAUTHENTICATED', message: 'A valid bearer token is required.' },
+  }), {
+    status: 401,
+    headers: { 'content-type': 'application/json' },
+  }));
+  await assert.rejects(listEvents(), (error) => (
+    error.code === 'UNAUTHENTICATED'
+    && error.error.code === 'UNAUTHENTICATED'
+  ));
 });

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#102a43">
+    <title>Ticket check-in | Gather</title>
+    <link rel="stylesheet" href="./css/styles.css">
+    <script type="module" src="./js/pages/checkin.js"></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="./index.html" aria-label="Gather home">Gather<span>.</span></a>
+      <nav aria-label="Main navigation">
+        <a href="./index.html">Discover</a>
+        <a href="./login.html">Account</a>
+      </nav>
+    </header>
+    <main class="page-shell form-page">
+      <section class="page-intro">
+        <p class="eyebrow">Staff check-in</p>
+        <h1 id="page-title">Welcome guests.</h1>
+        <p class="intro-copy">Paste a ticket code or scan it with a keyboard-enabled QR scanner.</p>
+      </section>
+      <p id="status" class="notice" role="status" hidden></p>
+      <section class="form-panel" aria-labelledby="checkin-title">
+        <h2 id="checkin-title">Check a ticket</h2>
+        <form id="checkin-form" class="stack" hidden>
+          <div class="field">
+            <label for="event-id">Event</label>
+            <select id="event-id" name="eventId" required>
+              <option value="">Choose an event</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="ticket-code">Ticket code</label>
+            <textarea id="ticket-code" name="code" rows="4" autocomplete="off" required></textarea>
+          </div>
+          <button class="button button-primary" type="submit">Check in</button>
+        </form>
+      </section>
+    </main>
+    <footer class="site-footer"><p>Good plans start here. <span>Gather.</span></p></footer>
+  </body>
+</html>

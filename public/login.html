@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#102a43">
+    <title>Log in or sign up | Gather</title>
+    <link rel="stylesheet" href="./css/styles.css">
+    <script type="module" src="./js/pages/login.js"></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="./index.html" aria-label="Gather home">Gather<span>.</span></a>
+      <nav aria-label="Main navigation"><a href="./index.html">Discover</a></nav>
+    </header>
+    <main class="page-shell form-page">
+      <section class="page-intro">
+        <p class="eyebrow">Your Gather account</p>
+        <h1 id="page-title">Welcome back.</h1>
+        <p class="intro-copy">Log in to manage bookings, or create an account to get started.</p>
+      </section>
+      <p id="status" class="notice" role="status" hidden></p>
+      <div class="form-grid">
+        <section class="form-panel" aria-labelledby="login-title">
+          <h2 id="login-title">Log in</h2>
+          <form id="login-form" class="stack">
+            <div class="field">
+              <label for="login-email">Email</label>
+              <input id="login-email" name="email" type="email" autocomplete="email" required>
+            </div>
+            <div class="field">
+              <label for="login-password">Password</label>
+              <input id="login-password" name="password" type="password" autocomplete="current-password" required>
+            </div>
+            <button class="button button-primary" type="submit">Log in</button>
+          </form>
+        </section>
+        <section class="form-panel" aria-labelledby="signup-title">
+          <h2 id="signup-title">Create an account</h2>
+          <form id="signup-form" class="stack">
+            <div class="field">
+              <label for="signup-email">Email</label>
+              <input id="signup-email" name="email" type="email" autocomplete="email" required>
+            </div>
+            <div class="field">
+              <label for="signup-password">Password (at least 8 characters)</label>
+              <input id="signup-password" name="password" type="password" autocomplete="new-password" minlength="8" required>
+            </div>
+            <div class="field">
+              <label for="signup-role">Account role</label>
+              <select id="signup-role" name="role" required>
+                <option value="attendee">Attendee</option>
+                <option value="organizer">Organizer</option>
+                <option value="staff">Staff</option>
+              </select>
+            </div>
+            <button class="button button-primary" type="submit">Sign up</button>
+          </form>
+        </section>
+      </div>
+    </main>
+    <footer class="site-footer"><p>Good plans start here. <span>Gather.</span></p></footer>
+  </body>
+</html>

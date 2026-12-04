@@ -40,6 +40,24 @@ function eventView(event, tiers) {
 
 export function createEventService(repository) {
   return {
+    async getEvent(eventId) {
+      const event = await repository.getEvent(eventId);
+      if (!event || !event.published) {
+        throw new DomainError(`Event "${eventId}" was not found.`, 'NOT_FOUND');
+      }
+      return eventView(event, await repository.listTiersForEvent(event.id));
+    },
+
+    async listOrganizerEvents(userId) {
+      const events = await repository.listEvents();
+      return Promise.all(events
+        .filter((event) => event.organizerId === userId)
+        .map(async (event) => eventView(
+          event,
+          await repository.listTiersForEvent(event.id),
+        )));
+    },
+
     async createEvent(userId, input) {
       requireNonEmptyString(userId, 'User id');
       requireRecord(input, 'Event');

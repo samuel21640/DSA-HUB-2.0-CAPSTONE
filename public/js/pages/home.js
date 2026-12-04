@@ -73,12 +73,13 @@ function readCriteria() {
 }
 
 async function loadEvents(criteria = {}) {
-  showStatus('');
+  showStatus('Loading events…');
   eventsContainer.replaceChildren();
   try {
     const allEvents = await listEvents({ sortBy: criteria.sortBy ?? 'date' });
     updateCityOptions(allEvents);
     const events = await listEvents(criteria);
+    showStatus('');
     resultCount.textContent = `${events.length} ${events.length === 1 ? 'event' : 'events'}`;
     if (events.length === 0) {
       eventsContainer.append(el('p', { className: 'empty-state' }, 'No events match those filters. Try changing your search.'));

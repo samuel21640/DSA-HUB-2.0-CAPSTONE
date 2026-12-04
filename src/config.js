@@ -1,3 +1,7 @@
+export const DEFAULT_BOOKING_HOLD_MS = 10 * 60 * 1000;
+export const DEFAULT_WAITLIST_OFFER_MS = 10 * 60 * 1000;
+export const MAINTENANCE_INTERVAL_MS = 60 * 1000;
+
 function readPort(value) {
   if (value === undefined) {
     return 3000;

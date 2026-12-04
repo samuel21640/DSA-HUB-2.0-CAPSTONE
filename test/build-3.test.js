@@ -64,7 +64,11 @@ test('router matches methods, static paths, and decoded path parameters', () => 
 test('HTTP server answers a real GET /health request', async (t) => {
   const server = startServer({
     port: 0,
-    app: createServerApp({ repository: createMemoryRepository() }),
+    app: createServerApp({
+      repository: createMemoryRepository(),
+      tokenSecret: 'test-secret-with-more-than-thirty-two-characters',
+      ticketTokenSecret: 'test-ticket-secret-with-more-than-32-characters',
+    }),
   });
   await once(server, 'listening');
   t.after(() => new Promise((resolve, reject) => {

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#102a43">
+    <title>My tickets | Gather</title>
+    <link rel="stylesheet" href="./css/styles.css">
+    <script type="module" src="./js/pages/tickets.js"></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="./index.html" aria-label="Gather home">Gather<span>.</span></a>
+      <nav aria-label="Main navigation">
+        <a href="./index.html">Discover</a>
+        <a href="./login.html">Account</a>
+      </nav>
+    </header>
+    <main class="page-shell form-page">
+      <section class="page-intro">
+        <p class="eyebrow">Your bookings</p>
+        <h1 id="page-title">My tickets.</h1>
+        <p class="intro-copy">View and manage your bookings.</p>
+      </section>
+      <p id="status" class="notice" role="status" hidden></p>
+      <section id="tickets" class="booking-list" aria-live="polite"></section>
+      <section class="results-section" aria-labelledby="waitlist-title">
+        <div class="section-heading">
+          <div><p class="eyebrow">Your place in line</p><h2 id="waitlist-title">Waitlist and offers</h2></div>
+        </div>
+        <section id="waitlist" class="booking-list" aria-live="polite"></section>
+      </section>
+    </main>
+    <footer class="site-footer"><p>Good plans start here. <span>Gather.</span></p></footer>
+  </body>
+</html>

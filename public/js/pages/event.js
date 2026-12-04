@@ -1,4 +1,4 @@
-import { createBooking, getEvent, pay } from '../api.js';
+import { createBooking, getEvent, joinWaitlist, pay } from '../api.js';
 import { el, formatEventDate, formatPrice } from '../ui.js';
 
 const query = new URLSearchParams(window.location.search);
@@ -12,12 +12,6 @@ function showStatus(message, kind = 'info') {
   statusMessage.textContent = message;
   statusMessage.className = `notice notice-${kind}`;
   statusMessage.hidden = message === '';
-}
-
-function formatCountdown(milliseconds) {
-  const seconds = Math.max(0, Math.ceil(milliseconds / 1000));
-  const minutes = Math.floor(seconds / 60);
-  return `${String(minutes).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
 }
 
 function makeTierCard(event, tier, index) {
@@ -34,12 +28,18 @@ function makeTierCard(event, tier, index) {
       button.disabled = true;
       showStatus('');
       try {
-        const booking = await createBooking({
+        const details = {
           eventId: event.id,
           tierId: tier.id,
           attendeeName: nameInput.value,
           quantity: Number(quantityInput.value),
-        });
+        };
+        if (soldOut) {
+          await joinWaitlist(details);
+          showStatus('You have joined the waitlist for this ticket tier.');
+          return;
+        }
+        const booking = await createBooking(details);
         await renderCheckout(event, tier, booking);
         showStatus('');
         try {
@@ -52,7 +52,7 @@ function makeTierCard(event, tier, index) {
         }
       } catch (error) {
         showStatus(error.error?.message || error.message || 'Tickets could not be reserved.', 'error');
-        button.disabled = soldOut;
+        button.disabled = false;
       }
     },
   }, [
@@ -72,7 +72,6 @@ function makeTierCard(event, tier, index) {
           type: 'text',
           autocomplete: 'name',
           required: true,
-          disabled: soldOut,
           placeholder: 'Your name',
         }),
       ]),
@@ -83,19 +82,24 @@ function makeTierCard(event, tier, index) {
           name: 'quantity',
           type: 'number',
           min: '1',
-          max: String(Math.min(10, tier.available)),
+          max: soldOut ? '10' : String(Math.min(10, tier.available)),
           value: '1',
           required: true,
-          disabled: soldOut,
         }),
       ]),
     ]),
     soldOut
-      ? el('button', { className: 'button button-disabled', type: 'button', disabled: true }, 'Sold out')
+      ? el('button', { className: 'button button-outline tier-submit', type: 'submit' }, 'Join waitlist')
       : el('button', { className: 'button button-primary tier-submit', type: 'submit' }, 'Reserve tickets'),
   ]);
 
   return form;
+}
+
+function formatCountdown(milliseconds) {
+  const seconds = Math.max(0, Math.ceil(milliseconds / 1000));
+  const minutes = Math.floor(seconds / 60);
+  return `${String(minutes).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
 }
 
 function renderEvent(event) {
@@ -152,6 +156,7 @@ function renderCheckout(event, tier, booking) {
         paymentMessage.className = 'payment-message notice-success';
         paymentMessage.textContent = `Payment confirmed. Your booking reference is ${result.reference}.`;
         button.textContent = 'Booking confirmed';
+        window.clearInterval(countdownTimer);
       } catch (error) {
         paymentMessage.className = 'payment-message notice-error';
         paymentMessage.textContent = error.error?.message || error.message || 'Payment failed. Please try again.';
@@ -185,6 +190,9 @@ function renderCheckout(event, tier, booking) {
     paymentForm,
   );
   const expiresAt = Date.parse(booking.holdExpiresAt);
+  if (!Number.isFinite(expiresAt)) {
+    throw new Error('The server returned an invalid booking hold deadline.');
+  }
   const updateCountdown = () => {
     const remaining = expiresAt - Date.now();
     countdown.textContent = formatCountdown(remaining);
@@ -205,8 +213,10 @@ async function loadEvent() {
     return;
   }
   try {
+    showStatus('Loading event…');
     const event = await getEvent(eventId);
     renderEvent(event);
+    showStatus('');
   } catch (error) {
     showStatus(error.error?.message || error.message || 'This event could not be loaded.', 'error');
   }

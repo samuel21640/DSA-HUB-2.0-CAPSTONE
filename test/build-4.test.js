@@ -4,9 +4,25 @@ import { once } from 'node:events';
 import { startServer, createServerApp } from '../src/server.js';
 import { createMemoryRepository } from '../src/repositories/memory.js';
 import { createMockPaymentGateway } from '../src/lib/mockPaymentGateway.js';
+import { signToken } from '../src/lib/token.js';
+
+const TEST_SECRET = 'test-secret-with-more-than-thirty-two-characters';
+const TEST_TICKET_SECRET = 'test-ticket-secret-with-more-than-32-characters';
+const TOKENS = Object.fromEntries([
+  ['organizer-1', 'organizer'],
+  ['attendee-1', 'attendee'],
+  ['attendee-2', 'attendee'],
+].map(([id, role]) => [
+  id,
+  signToken({ sub: id, role }, { secret: TEST_SECRET }),
+]));
 
 async function startTestServer(options = {}) {
-  const app = options.app ?? createServerApp({ repository: createMemoryRepository() });
+  const app = options.app ?? createServerApp({
+    repository: createMemoryRepository(),
+    tokenSecret: TEST_SECRET,
+    ticketTokenSecret: TEST_TICKET_SECRET,
+  });
   const server = startServer({ port: 0, ...options, app });
   await once(server, 'listening');
   const baseUrl = `http://127.0.0.1:${server.address().port}`;
@@ -22,7 +38,7 @@ async function postJson(baseUrl, route, userId, payload) {
   return fetch(`${baseUrl}${route}`, {
     method: 'POST',
     headers: {
-      ...(userId ? { 'x-user-id': userId } : {}),
+      ...(userId ? { authorization: `Bearer ${TOKENS[userId]}` } : {}),
       ...(payload === undefined ? {} : { 'content-type': 'application/json' }),
     },
     ...(payload === undefined ? {} : { body: JSON.stringify(payload) }),
@@ -41,14 +57,14 @@ test('real API supports creating, publishing, searching, booking, paying, and ca
   });
   assert.equal(noIdentity.status, 401);
   assert.deepEqual(await noIdentity.json(), {
-    error: { code: 'UNAUTHENTICATED', message: 'The x-user-id header is required.' },
+    error: { code: 'UNAUTHENTICATED', message: 'A valid bearer token is required.' },
   });
 
   const createdResponse = await postJson(instance.baseUrl, '/api/events', 'organizer-1', {
     title: 'Lagos Tech Meetup',
     city: 'Lagos',
     venue: 'Main Hall',
-    date: '2026-12-05T17:00:00.000Z',
+    date: '2099-12-05T17:00:00.000Z',
   });
   assert.equal(createdResponse.status, 201);
   const event = await createdResponse.json();
@@ -111,8 +127,8 @@ test('real API supports creating, publishing, searching, booking, paying, and ca
     'attendee-2',
     {},
   );
-  assert.equal(otherAttendeePay.status, 403);
-  assert.equal((await otherAttendeePay.json()).error.code, 'FORBIDDEN');
+  assert.equal(otherAttendeePay.status, 404);
+  assert.equal((await otherAttendeePay.json()).error.code, 'NOT_FOUND');
 
   const declinedResponse = await postJson(
     instance.baseUrl,
@@ -146,8 +162,10 @@ test('real API supports creating, publishing, searching, booking, paying, and ca
     `/api/bookings/${booking.reference}/cancel`,
     'attendee-1',
   );
-  assert.equal(paidCancellation.status, 409);
-  assert.equal((await paidCancellation.json()).error.code, 'INVALID_STATE');
+  assert.equal(paidCancellation.status, 200);
+  const refunded = await paidCancellation.json();
+  assert.equal(refunded.status, 'refunded');
+  assert.equal(refunded.refundCents, 1000);
 });
 
 test('declined payment leaves a pending booking and cancellation releases its seats', async (t) => {
@@ -161,6 +179,8 @@ test('declined payment leaves a pending booking and cancellation releases its se
   const app = createServerApp({
     repository: createMemoryRepository(),
     paymentGateway,
+    tokenSecret: TEST_SECRET,
+    ticketTokenSecret: TEST_TICKET_SECRET,
   });
   const instance = await startTestServer({ app });
   t.after(instance.close);
